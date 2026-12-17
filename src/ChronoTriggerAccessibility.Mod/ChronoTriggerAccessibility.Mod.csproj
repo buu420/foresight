@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="ChronoTriggerAccessibility.Mod.Tests" />
     <PackageReference Include="Reloaded.Hooks.Definitions" />
     <PackageReference Include="Reloaded.Mod.Interfaces" ExcludeAssets="runtime" />
     <PackageReference Include="Reloaded.SharedLib.Hooks" />

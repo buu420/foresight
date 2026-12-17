@@ -10,6 +10,18 @@ namespace ChronoTriggerAccessibility.Mod.Tests.Startup;
 public sealed class MovieNarrationResourceTests : IDisposable
 {
     [Fact]
+    public void PortugueseMovieCanUseOnlyTheVerifiedOceanPalaceMaster()
+    {
+        const string digest = "B4ABCD72026E4CBEA9FE92E4DE1943EBCA74BE2DE257959DECB8B7C9FAE895A6";
+        var master = Assert.Single(MovieNarrationPack.Load(), track => track.Movie.FileName == "007-en.dat").Movie;
+        Assert.True(MovieNarrationCatalog.Matches(master, 27922447, digest));
+        Assert.False(MovieNarrationCatalog.Matches(master, 27922448, digest));
+        Assert.False(MovieNarrationCatalog.Matches(master, 27922447, master.DecodedSha256));
+        Assert.False(MovieNarrationCatalog.Matches(master with { FileName = "008.dat" }, 27922447, digest));
+        Assert.False(MovieNarrationCatalog.Matches(master with { DecodedSha256 = digest }, 27922447, digest));
+    }
+
+    [Fact]
     public void ShippedCinemaMastersIncludeEpochAndEndNoLaterThanTheirMovies()
     {
         var tracks = MovieNarrationPack.Load();

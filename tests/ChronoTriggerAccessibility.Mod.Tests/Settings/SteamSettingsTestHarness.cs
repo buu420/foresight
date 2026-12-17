@@ -309,6 +309,47 @@ internal sealed class SteamSettingsHarness
             (nint)SteamSettingsFixture.Root,
             context);
 
+    internal void BuildCategories(int key, int count)
+    {
+        Fixture.Memory.WriteInt32(SteamSettingsFixture.Root + 0x314, (int)SteamSettingsMode.Categories);
+        Fixture.Memory.WriteInt32(SteamSettingsFixture.CategoryManager + 0x2C4, key);
+        Factory.SetOriginal<MenuNodeConfigSteamBuilderDelegate>(HookId.MenuNodeConfigSteamBuilder, _ =>
+        {
+            for (var i = 0; i < count; i++)
+            {
+                Factory.GetProbe(HookId.SteamSettingsCategoryLabelCallSite)();
+                Set.AfterMenuTextLabelFactory(0, (nint)(SteamSettingsFixture.Categories + (nuint)(i * 0x30)), 0, 24, 1);
+            }
+        });
+        Factory.GetDetour<MenuNodeConfigSteamBuilderDelegate>(HookId.MenuNodeConfigSteamBuilder)((nint)SteamSettingsFixture.Root);
+        Set.FlushDeferredPresentation();
+    }
+
+    internal nint InstallConfirmationCallbackContext(nuint selector = SteamSettingsFixture.SelectorManager)
+    {
+        const nuint callback = 0x00C00100;
+        Fixture.Memory.Add(callback, new byte[12]);
+        Fixture.Memory.WriteInt32(callback, (int)selector);
+        Fixture.Memory.WriteInt32(callback + 4, (int)SteamSettingsFixture.Root);
+        Fixture.Memory.WriteInt32(callback + 8, 0x00C00200); // dialog node
+        return (nint)callback;
+    }
+
+    internal void BuildConfirmation(bool quit, string prompt)
+    {
+        var builder = quit ? HookId.SteamSettingsConfirmationBuilderB : HookId.SteamSettingsConfirmationBuilderA;
+        var label = quit ? HookId.SteamSettingsConfirmationBChoiceLabelCallSite : HookId.SteamSettingsConfirmationAChoiceLabelCallSite;
+        Factory.SetOriginal<SteamSettingsNestedBuilderDelegate>(builder, _ =>
+        {
+            var text = (nint)Fixture.InternLabel(prompt);
+            Set.AfterTextManagerGetMsg(0, text, quit ? 0x3A : 0x23, quit ? 5 : 0xD4, text);
+            RenderProbedLabel(label, "Sim");
+            RenderProbedLabel(label, "Não");
+            Set.AfterFocusSet((nint)SteamSettingsFixture.SelectorManager, 1);
+        });
+        Factory.GetDetour<SteamSettingsNestedBuilderDelegate>(builder)((nint)SteamSettingsFixture.Root);
+    }
+
     /// <summary>
     /// Runs the audited page builder, rendering one audited row label per live row
     /// in the exact ascending 0x88 order the native builder uses.

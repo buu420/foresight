@@ -1,5 +1,6 @@
 using ChronoTriggerAccessibility.Core.Menus;
 using ChronoTriggerAccessibility.Native.Capture;
+using ChronoTriggerAccessibility.Native.Hooks;
 using Xunit;
 
 namespace ChronoTriggerAccessibility.Mod.Tests.Settings;
@@ -17,6 +18,80 @@ namespace ChronoTriggerAccessibility.Mod.Tests.Settings;
 /// </summary>
 public sealed class SteamSettingsHookSetTests
 {
+    [Theory]
+    [InlineData(4, false)]
+    [InlineData(5, true)]
+    public void CategoryActionReadsVisiblePortugueseConfirmationAndRestoresFocusOnCancel(int index, bool quit)
+    {
+        var harness = SteamSettingsHarness.Create(context: (int)SteamSettingsContext.InGame);
+        harness.PrepareAndActivate();
+        harness.Construct((int)SteamSettingsContext.InGame);
+        harness.BuildCategories(index, 6);
+        var category = Assert.IsType<MenuPresented>(Assert.Single(harness.Dispatcher.Snapshot()));
+        var prompt = quit ? "Sair?" : "Padrões?";
+        harness.BuildConfirmation(quit, prompt);
+        var dialog = Assert.IsType<MenuConfirmationPresented>(harness.Dispatcher.Snapshot().Last());
+        Assert.Equal(prompt, dialog.Prompt);
+        Assert.Equal(["Sim", "Não"], dialog.Choices);
+        Assert.Equal(1, dialog.SelectedIndex);
+
+        var callback = harness.InstallConfirmationCallbackContext();
+        var invoke = harness.Factory.GetDetour<SteamSettingsCallbackDelegate>(
+            quit ? HookId.SteamSettingsConfirmationCallbackB : HookId.SteamSettingsConfirmationCallbackA);
+        invoke(callback, 1, 0);
+        Assert.Equal(new MenuConfirmationFocused("Sim", 0, 2), harness.Dispatcher.Snapshot().Last());
+        invoke(callback, 2, 0);
+        Assert.Equal(category.Focus, Assert.IsType<MenuPresented>(harness.Dispatcher.Snapshot().Last()).Focus);
+        Assert.Empty(harness.Dispatcher.FailureSnapshot());
+    }
+
+    [Fact]
+    public void AcceptingQuitDoesNotAnnounceASettingsPageThatIsClosing()
+    {
+        var harness = SteamSettingsHarness.Create(context: (int)SteamSettingsContext.InGame);
+        harness.PrepareAndActivate();
+        harness.Construct((int)SteamSettingsContext.InGame);
+        harness.BuildCategories(5, 6);
+        harness.BuildConfirmation(true, "Sair?");
+        var callback = harness.InstallConfirmationCallbackContext();
+        var invoke = harness.Factory.GetDetour<SteamSettingsCallbackDelegate>(HookId.SteamSettingsConfirmationCallbackB);
+        invoke(callback, 1, 0);
+        invoke(callback, 0, 0);
+        Assert.Equal(new MenuActivated("Sim"), harness.Dispatcher.Snapshot().Last());
+        Assert.Empty(harness.Dispatcher.FailureSnapshot());
+    }
+
+    [Fact]
+    public void ConfirmationFromDifferentSelectorCannotChangeFocusOnTheSameRoot()
+    {
+        var harness = SteamSettingsHarness.Create(context: (int)SteamSettingsContext.InGame);
+        harness.PrepareAndActivate();
+        harness.Construct((int)SteamSettingsContext.InGame);
+        harness.BuildCategories(4, 6);
+        harness.BuildConfirmation(false, "Padrões?");
+        var callback = harness.InstallConfirmationCallbackContext(SteamSettingsFixture.CategoryManager);
+        harness.Factory.GetDetour<SteamSettingsCallbackDelegate>(
+            HookId.SteamSettingsConfirmationCallbackA)(callback, 1, 0);
+        Assert.DoesNotContain(harness.Dispatcher.Snapshot(), e => e is MenuConfirmationFocused);
+        Assert.Single(harness.Dispatcher.FailureSnapshot());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void TitleCategoriesDoNotExposeUnderlyingControlsOrInGameConfirmations(int index)
+    {
+        var harness = SteamSettingsHarness.Create();
+        harness.PrepareAndActivate();
+        harness.Construct();
+        harness.BuildCategories(index, 4);
+        harness.BuildResolutionSelector("Resolução", "800x600", "1024x768");
+        harness.BuildConfirmation(false, "Padrões?");
+        harness.BuildConfirmation(true, "Sair?");
+        Assert.IsType<MenuPresented>(Assert.Single(harness.Dispatcher.Snapshot()));
+        Assert.Empty(harness.Dispatcher.FailureSnapshot());
+    }
+
     [Fact]
     public void TitlePresentationDoesNotRaceASlowNativeCaller()
     {

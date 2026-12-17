@@ -1,12 +1,12 @@
 # Foresight — Chrono Trigger Accessibility Beta
 
-**Foresight 0.3.89 is a beta** of a screen-reader accessibility mod for the Windows Steam edition of Chrono Trigger. It provides menu and dialogue speech, battle information, footsteps, spoken route guidance, automatic walking with keyboard or controller navigation, bike-race feedback, and descriptions of supported visible story actions.
+**Foresight 0.3.90 is a beta** of a screen-reader accessibility mod for the Windows Steam edition of Chrono Trigger. It provides menu and dialogue speech, battle information, footsteps, spoken route guidance, automatic walking with keyboard or controller navigation, bike-race feedback, and descriptions of supported visible story actions.
 
 Story and optional-destination data span the game, but this is **not a completed end-to-end accessibility playthrough**. Some routes, menus, encounters and minigames still need testing or further work. Please report missing information and failed routes as bugs.
 
 [Published beta downloads](https://github.com/buu420/foresight/releases) · [Report a problem](https://github.com/buu420/foresight/issues)
 
-Version 0.3.89 announces the selected character when you open the field Tech target picker and move between targets. For a Tech that targets the whole party, it reads the visible party members. See [changes and retest notes](docs/releases/v0.3.89.md).
+Version 0.3.90 supports the [Tribo Gamer and Central de Traduções PT-BR v1.6 patch](https://www.centraldetraducoes.net.br/2018/03/traducao-do-chrono-trigger-pc.html) for the English Steam game. Foresight reads the translated game text and keeps the existing English story descriptions and Ocean Palace movie narration. Install the translation separately. [Compatibility and testing](docs/releases/v0.3.90.md)
 
 Version 0.3.84 adds distinct Frozen Cliffs cave targets and an opt-in slide assist. Select a cave and start automatic walking; it uses normal running and directional input, including Up to enter the cave. While running, hold Up to stop sliding during manual navigation. Story Events can guide you through a return cave when you have slid past the forward openings. All twelve native chests in the cliffs and adjoining passage have stable per-room labels and verified offline approaches. Chest opening still needs Confirm. Restart guidance after native room changes or battles. See [changes and retest notes](docs/releases/v0.3.84.md).
 

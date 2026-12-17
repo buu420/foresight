@@ -944,6 +944,13 @@ public sealed class SteamSettingsHookSet : IHookActivationObserver, ISharedNativ
             TryReadByte(callbackRoot + ModeOffset, out var callbackMode) &&
             callbackMode == (byte)SteamSettingsMode.Categories;
         var validContext = before is not null && hasCallbackRoot && callbackRoot == before.Root;
+        if (before is { Kind: NestedKind.ConfirmationA or NestedKind.ConfirmationB })
+        {
+            // Builders 1F3CC0 and 1F45D0 capture the selector, Settings root
+            // and dialog node in that order. The node at +8 is a child of the root.
+            validContext = validContext && pageBefore?.Root == before.Root &&
+                TryReadPointer((nuint)context, out var selector) && selector == before.Manager;
+        }
         var label = before is null
             ? kind.ToString()
             : before.Choices.TryGetValue(key, out var keyedChoice)
@@ -1071,7 +1078,26 @@ public sealed class SteamSettingsHookSet : IHookActivationObserver, ISharedNativ
                 nested = null;
             }
         }
-        PublishActivePage(before.Root);
+        // Confirmation B schedules game exit on Yes (1F4DC0, event 0/key 0).
+        // The underlying category is still allocated until the next frame.
+        if (kind != NestedKind.ConfirmationB || eventType != 0 || key != 0)
+        {
+            PublishActivePage(before.Root);
+        }
+    }
+
+    private bool IsVisibleCategoryConfirmation(BuildScope scope)
+    {
+        // RVA 1F0000 keeps category mode for these actions and schedules a
+        // separate dialog. Ordinary page previews also run in category mode.
+        lock (gate)
+        {
+            if (active?.Root != scope.Root || active.Snapshot.Mode != SteamSettingsMode.Categories)
+                return false;
+            var menu = active.Snapshot;
+            return menu.Context == SteamSettingsContext.InGame &&
+                (scope.Kind, menu.FocusKey) is (BuildKind.ConfirmationA, 4) or (BuildKind.ConfirmationB, 5);
+        }
     }
 
     private string? FinalizeNestedBuild(BuildScope scope, string selected)
@@ -1080,10 +1106,8 @@ public sealed class SteamSettingsHookSet : IHookActivationObserver, ISharedNativ
         {
             return "A nested Steam Settings builder returned with an unreadable page/category mode.";
         }
-        if (mode == (byte)SteamSettingsMode.Categories)
+        if (mode == (byte)SteamSettingsMode.Categories && !IsVisibleCategoryConfirmation(scope))
         {
-            // Category focus previews invoke ordinary page construction. They
-            // are not visible submenus until the category is activated.
             return null;
         }
         if (scope.Errors.Count != 0)
@@ -1831,8 +1855,7 @@ public sealed class SteamSettingsHookSet : IHookActivationObserver, ISharedNativ
 
     private static uint GetNestedCallbackRootOffset(NestedKind kind) => kind switch
     {
-        NestedKind.Resolution or NestedKind.Controller => 4,
-        NestedKind.ConfirmationA or NestedKind.ConfirmationB => 8,
+        NestedKind.Resolution or NestedKind.Controller or NestedKind.ConfirmationA or NestedKind.ConfirmationB => 4,
         NestedKind.Licenses or NestedKind.Keyboard => 0,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown nested Settings callback kind."),
     };

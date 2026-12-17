@@ -127,7 +127,7 @@ public sealed class PackageContractTests
 
     private static void AssertCanonicalReloadedManifestIsPackagedByteForByte(string repositoryRoot, string packageRoot)
     {
-        const string canonicalHash = "7FDC6A82AAB216FBC8AEC0BFFE5B4A20E75979C21FF7AE5CB420F3235B129B79";
+        const string canonicalHash = "A96EB8A49518B9DAB9F1D07C5542D9313A1BD8E7F667A55A6D7237A76D9109A9";
         var sourcePath = Path.Combine(repositoryRoot, "src", "ChronoTriggerAccessibility.Mod", "ModConfig.json");
         var packagedPath = Path.Combine(packageRoot, "ModConfig.json");
         var sourceBytes = File.ReadAllBytes(sourcePath);
